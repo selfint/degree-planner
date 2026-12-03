@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getConnections } from './generateCourseData.mjs';
+import { getConnections, getExamFields } from './generateCourseData.mjs';
 
 function sapPrerequisites(rows) {
 	return {
@@ -273,5 +273,30 @@ describe('empty and malformed SAP prerequisite rows', () => {
 			'03360520'
 		]);
 		expect(getConnections(raw, past, current).dependencies).toHaveLength(1);
+	});
+});
+
+describe('SAP exam categories', () => {
+	const exam = (CategoryCode, day) => ({
+		CategoryCode,
+		ExamDate:
+			day === null ? null : `/Date(${new Date(2030, 2, day).getTime()})/`
+	});
+	const date = (day) => ({ year: 2030, monthIndex: 2, day });
+	const exams = (...results) => ({ Exams: { results } });
+
+	it('stores a dated round B without fabricating a round A or changing the legacy tuple', () => {
+		expect(
+			getExamFields(exams(exam('FI', null), exam('FB', 5), exam('FB', 9)))
+		).toEqual({
+			secondRoundOnly: date(5)
+		});
+		expect(getExamFields(exams(exam('FI', 10)))).toEqual({
+			tests: [date(10), null]
+		});
+		expect(getExamFields(exams(exam('FI', 10), exam('FB', 5)))).toEqual({
+			tests: [date(10), date(5)]
+		});
+		expect(getExamFields(exams(exam('FI', null), exam('FA', 5)))).toEqual({});
 	});
 });

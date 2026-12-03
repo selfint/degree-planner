@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasCourseExam } from '$lib/courseExams';
 	import UnavailableCurriculum from '$lib/components/UnavailableCurriculum.svelte';
 	import { keyedItems } from '$lib/keyedItems';
 	import { resolve } from '$app/paths';
@@ -242,12 +243,7 @@
 				<div class="mobile-semester-summary">
 					{#await _effectiveSemester then effectiveSemester}
 						<span
-							><strong
-								>{effectiveSemester
-									.map((c) => c.tests)
-									.filter((t) => t !== undefined && t.length > 0)
-									.length}</strong
-							>
+							><strong>{effectiveSemester.filter(hasCourseExam).length}</strong>
 							{content.lang.lang === 'he' ? 'מבחנים' : 'exams'}</span
 						>
 						<span

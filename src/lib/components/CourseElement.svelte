@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasCourseExam } from '$lib/courseExams';
 	import ScheduleErrorComponent from './ScheduleErrorComponent.svelte';
 
 	import { generateColor } from '$lib/colors';
@@ -50,8 +51,8 @@
 
 	const hasTest = $derived.by(() =>
 		course instanceof Promise
-			? course.then((c) => c.tests !== undefined && c.tests.length > 0)
-			: course.tests !== undefined && course.tests.length > 0
+			? course.then(hasCourseExam)
+			: hasCourseExam(course)
 	);
 
 	const warningId = $props.id();

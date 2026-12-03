@@ -743,6 +743,28 @@ describe('public JSON wire compatibility', () => {
 		expect(isPublicData('/_courses/10400001', data['10400001'])).toBe(true);
 	});
 
+	it('accepts additive second-round-only dates in all course payloads', () => {
+		const code = '10400001';
+		const b = { year: 2030, monthIndex: 2, day: 5 };
+		const course = { code, secondRoundOnly: b };
+		expect(
+			isPublicData('/courseData.json', { ...courses, [code]: course })
+		).toBe(true);
+		expect(isPublicData('/courseDataStripped.json', { [code]: course })).toBe(
+			true
+		);
+		expect(isPublicData('/_courses/10400001', course)).toBe(true);
+		expect(
+			isPublicData('/_courses/10400001', { code, secondRoundOnly: null })
+		).toBe(false);
+		expect(
+			isPublicData('/_courses/10400001', { ...course, tests: [b, null] })
+		).toBe(false);
+		expect(isPublicData('/_courses/10400001', { code, tests: [null, b] })).toBe(
+			false
+		);
+	});
+
 	it('rejects empty/invalid payloads but accepts valid per-course data and bilingual manifest', () => {
 		expect(isPublicData('/catalogs.json', manifest)).toBe(true);
 		expect(isPublicData('/catalogs.json', {})).toBe(false);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getCourseExam } from '$lib/courseExams';
 	import { keyedItems } from '$lib/keyedItems';
 	import { generateColor } from '$lib/colors';
 	import { content } from '$lib/stores.svelte';
@@ -25,25 +26,8 @@
 
 		const courseTests = courses
 			.map<[Course, Date | undefined]>((c) => {
-				const t0 = c.tests?.[0] ?? undefined;
-				const t1 = c.tests?.[1] ?? undefined;
-
-				if (t0 === undefined || t1 === undefined) {
-					if (test === 0 && t0 !== undefined) {
-						return [c, testToDate(t0)];
-					} else {
-						return [c, undefined];
-					}
-				}
-
-				const d0 = testToDate(t0);
-				const d1 = testToDate(t1);
-
-				if (test === 0) {
-					return [c, d0 < d1 ? d0 : d1];
-				} else {
-					return [c, d0 < d1 ? d1 : d0];
-				}
+				const sitting = getCourseExam(c, test);
+				return [c, sitting ? testToDate(sitting) : undefined];
 			})
 
 			.filter((entry): entry is [Course, Date] => entry[1] !== undefined)

@@ -513,3 +513,56 @@ for (const viewport of [
 		});
 	}
 }
+
+test('shows a second-round-only exam in the current plan column without a first round', async ({
+	page
+}) => {
+	const code = guest.semesters[0][0];
+	await page.addInitScript(
+		({ guest }) => {
+			localStorage.setItem('lang', 'en');
+			localStorage.setItem('version', '4');
+			localStorage.setItem('userData', JSON.stringify(guest));
+		},
+		{ guest }
+	);
+	const data: Record<
+		string,
+		{
+			name: string;
+			points?: number;
+			tests?: unknown;
+			secondRoundOnly?: unknown;
+		}
+	> = {
+		...catalog,
+		[code]: {
+			...catalog[code],
+			tests: undefined,
+			secondRoundOnly: { year: 2030, monthIndex: 2, day: 5 }
+		}
+	};
+	for (const other of guest.semesters[0].slice(1))
+		data[other] = {
+			...data[other],
+			tests: undefined,
+			secondRoundOnly: undefined
+		};
+	await page.route('**/*', async (route) => {
+		const url = new URL(route.request().url());
+		if (url.origin !== new URL(origin).origin) return route.abort();
+		// Keep this synthetic snapshot paired with its canonical URL.
+		if (url.pathname === '/_data/manifest.json')
+			return route.fulfill({ status: 404 });
+		if (/^\/courseData(?:Stripped)?\.json$/.test(url.pathname))
+			return route.fulfill({ json: data });
+		if (url.pathname === '/_courses/' + code)
+			return route.fulfill({ json: data[code] });
+		return route.continue();
+	});
+	await page.goto(`${origin}/app/plan`);
+	const rounds = page.locator('.semester-exams .exam-round');
+	await expect(rounds).toHaveCount(1);
+	await expect(rounds.locator('.sr-only')).toHaveText('Exam round 2');
+	await expect(rounds.locator('.study-chip')).toHaveText('5/3');
+});

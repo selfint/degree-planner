@@ -73,12 +73,17 @@ function course(value: unknown, code: string): boolean {
 		)
 			return false;
 	}
+	const date = (test: unknown) =>
+		object(test) &&
+		['year', 'monthIndex', 'day'].every(
+			(key) => typeof test[key] === 'number' && Number.isFinite(test[key])
+		);
+	if (
+		value.secondRoundOnly !== undefined &&
+		(value.tests !== undefined || !date(value.secondRoundOnly))
+	)
+		return false;
 	if (value.tests !== undefined) {
-		const date = (test: unknown) =>
-			object(test) &&
-			['year', 'monthIndex', 'day'].every(
-				(key) => typeof test[key] === 'number' && Number.isFinite(test[key])
-			);
 		if (
 			!Array.isArray(value.tests) ||
 			value.tests.length !== 2 ||

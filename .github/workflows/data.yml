@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: '0 0 * * *'
 
+concurrency:
+  group: planit-data-publication
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write
@@ -25,40 +29,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Create branch
-        run: |
-          git checkout -b generate-data
-          git reset --hard origin/main
-
       - name: Fetch, validate, and atomically publish the complete SAP snapshot
         run: node scripts/refreshSAPData.mjs
 
       - name: Validate catalog snapshot
         run: node scripts/validateCatalogData.mjs
 
-      - name: Check if data has changed
-        run: |
-          if git diff --quiet -- static/courseData.json static/catalogs.json static/_catalogs; then
-            echo "No changes to course or catalog JSON, stopping the workflow."
-            gh run cancel ${{ github.run_id }}
-            gh run watch ${{ github.run_id }}
-          fi
-
-      - name: Push changes to new branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add static/courseData.json
-          git add static/catalogs.json
-          git add static/_catalogs
-          git commit -m "[Automated] Update data"
-          git push --force origin generate-data
-
-      - name: Create Pull Request
+      - name: Publish the validated data candidate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          DATE=$(date +'%d-%m-%Y')
-          gh pr create --base main --head generate-data \
-          --title "[Automated] Update course data $DATE" \
-          --body "This automated PR updates the \`static/courseData.json\` file."
+        run: bash scripts/publishDataCandidate.sh

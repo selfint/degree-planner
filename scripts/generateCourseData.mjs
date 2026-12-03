@@ -46,15 +46,15 @@ export function getName(courseSAPInfo) {
  * @param {Array<Object>} courseSAPInfo.Exams.results - The array of exam objects.
  * @param {string} courseSAPInfo.Exams.results[].ExamDate - The exam date in epoch format.
  * @param {string} courseSAPInfo.Exams.results[].CategoryCode - The exam category code.
- * @returns {[Object, Object | undefined]|undefined} An array of two test objects or undefined if not found.
+ * @returns {Pick<Course, "tests" | "secondRoundOnly">} The public exam fields.
  */
-export function getTests(courseSAPInfo) {
+export function getExamFields(courseSAPInfo) {
 	const exams = courseSAPInfo.Exams.results.filter(
 		(exam) => exam.ExamDate !== null
 	);
 
 	if (exams.length === 0) {
-		return undefined;
+		return {};
 	}
 
 	const tests = exams
@@ -78,8 +78,8 @@ export function getTests(courseSAPInfo) {
 			}
 		});
 
-	const first = tests.filter((test) => test.category === 'FI')[0];
-	const second = tests.filter((test) => test.category === 'FB')[0];
+	const first = tests.find((test) => test.category === 'FI');
+	const second = tests.find((test) => test.category === 'FB');
 
 	function buildTest(e) {
 		return {
@@ -90,14 +90,13 @@ export function getTests(courseSAPInfo) {
 	}
 
 	if (first === undefined) {
-		return undefined;
+		// Deployed clients reject a tests tuple without a first-round date.
+		return second === undefined ? {} : { secondRoundOnly: buildTest(second) };
 	}
 
-	if (second === undefined) {
-		return [buildTest(first), undefined];
-	}
-
-	return [buildTest(first), buildTest(second)];
+	return {
+		tests: [buildTest(first), second === undefined ? null : buildTest(second)]
+	};
 }
 
 function isEmptyPrerequisiteMarker(row) {
@@ -374,7 +373,7 @@ async function parseCourse(course, current, connections) {
 			about: await handleField('about', () => getAbout(course)),
 			points: await handleField('points', () => getPoints(course)),
 			name: await handleField('name', () => getName(course)),
-			tests: await handleField('tests', () => getTests(course)),
+			...(await handleField('tests', () => getExamFields(course))),
 			connections,
 			seasons: await handleField('seasons', () => getSeasons(course)),
 			faculty: course.OrgText,

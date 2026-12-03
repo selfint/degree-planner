@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasCourseExam } from '$lib/courseExams';
 	import { keyedItems } from '$lib/keyedItems';
 	import { generateColor } from '$lib/colors';
 	import { content } from '$lib/stores.svelte';
@@ -41,7 +42,7 @@
 						<div class="mb-1 flex flex-row justify-start text-content-primary">
 							<div
 								style="background: {generateColor(dep.code)}"
-								class="me-1.5 mt-1 h-2 w-2 min-w-2 {dep.tests
+								class="me-1.5 mt-1 h-2 w-2 min-w-2 {hasCourseExam(dep)
 									? 'rounded-full'
 									: ''}"
 							></div>
@@ -96,7 +97,7 @@
 						</div>
 						<div
 							style="background: {generateColor(adj.code)}"
-							class="ms-1.5 mt-1 h-2 w-2 min-w-2 {adj.tests
+							class="ms-1.5 mt-1 h-2 w-2 min-w-2 {hasCourseExam(adj)
 								? 'rounded-full'
 								: ''}"
 						></div>
@@ -126,7 +127,7 @@
 						</div>
 						<div
 							style="background: {generateColor(course.code)}"
-							class="ms-1.5 mt-1 h-2 w-2 min-w-2 {course.tests
+							class="ms-1.5 mt-1 h-2 w-2 min-w-2 {hasCourseExam(course)
 								? 'rounded-full'
 								: ''}"
 						></div>

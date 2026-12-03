@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasCourseExam } from '$lib/courseExams';
 	import { keyedItems } from '$lib/keyedItems';
 	import { resolve } from '$app/paths';
 	import type { Pathname } from '$app/types';
@@ -80,9 +81,7 @@
 				{#await effectiveSemester}
 					-
 				{:then effectiveSemester}
-					{effectiveSemester
-						.map((c) => c.tests)
-						.filter((t) => t !== undefined && t.length > 0).length}
+					{effectiveSemester.filter(hasCourseExam).length}
 				{/await}
 				<span class="sr-only">
 					{content.lang.lang === 'he' ? 'מבחנים' : 'tests'}
@@ -135,7 +134,7 @@
 	<div class="semester-body">
 		<div class="semester-exams-row">
 			{#await effectiveSemester then _effectiveSemester}
-				{#if isCurrent && _effectiveSemester.filter((c) => c.tests?.length ?? 0 > 0).length > 0}
+				{#if isCurrent && _effectiveSemester.some(hasCourseExam)}
 					<div class="semester-exams mb-1.5">
 						<StudyDaysComponent semester={effectiveSemester} />
 					</div>

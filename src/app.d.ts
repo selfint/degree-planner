@@ -266,6 +266,7 @@ declare global {
 		median?: number;
 		connections?: CourseConnections;
 		tests?: [Test, Test | null];
+		secondRoundOnly?: Test;
 		seasons?: CourseSeasons;
 		current?: boolean;
 	};

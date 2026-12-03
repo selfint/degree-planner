@@ -5,6 +5,7 @@ import { render } from 'svelte/server';
 import { transpileModule, ScriptTarget } from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import Semester from './Semester.svelte';
+import { hasCourseExam } from '../courseExams';
 
 const locale = vi.hoisted(() => ({ lang: 'en' as 'en' | 'he' }));
 vi.mock('$lib/stores.svelte', async () => {
@@ -100,10 +101,17 @@ function metric(className: string, courses: Course[]) {
 	const block = find('AwaitBlock', element(className));
 	expect(code(block.expression as Node)).toBe('effectiveSemester');
 	const expression = find('ExpressionTag', block.then).expression as Node;
-	return execute<(courses: Course[], average: typeof getAvgMedian) => number>(
-		`return (${code(expression)});`,
-		['effectiveSemester', 'getAvgMedian']
-	)(courses, getAvgMedian);
+	return execute<
+		(
+			courses: Course[],
+			average: typeof getAvgMedian,
+			hasExam: typeof hasCourseExam
+		) => number
+	>(`return (${code(expression)});`, [
+		'effectiveSemester',
+		'getAvgMedian',
+		'hasCourseExam'
+	])(courses, getAvgMedian, hasCourseExam);
 }
 const summaries = (courses: Course[]) =>
 	selectors.map((name) => metric(name, courses));
@@ -135,9 +143,10 @@ describe('original semester summary calculations', () => {
 					code: '00000004' as CourseCode,
 					tests: [] as unknown as Course['tests']
 				},
-				{ code: '00000005' as CourseCode, tests: [testDate, null] }
+				{ code: '00000005' as CourseCode, tests: [testDate, null] },
+				{ code: '00000006' as CourseCode, secondRoundOnly: testDate }
 			])
-		).toBe(3);
+		).toBe(4);
 	});
 
 	it('averages only defined medians, without credit weighting or excluding zero', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasCourseExam } from '$lib/courseExams';
 	import { resolve } from '$app/paths';
 	import { content } from '$lib/stores.svelte';
 	import { generateColor } from '$lib/colors';
@@ -49,7 +50,7 @@
 				class="course-meta text-content-secondary"
 				aria-hidden="true"
 				style:--course-color={generateColor(course.code)}
-				class:has-test={!!course.tests?.length}
+				class:has-test={hasCourseExam(course)}
 			>
 				{#if note}<span class="course-note"
 						>{note.symbol}<span class="hidden sm:inline">

@@ -1,5 +1,10 @@
-import { isDegreeSelection } from '../src/lib/catalogSelection.ts';
+import {
+	getSelectableCatalogPrograms,
+	isDegreeSelection
+} from '../src/lib/catalogSelection.ts';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isPublicData } from '../src/lib/publicDataSchema.ts';
+import { loadRequirement } from '../src/lib/requirements.ts';
 import {
 	mkdtempSync,
 	readFileSync,
@@ -121,6 +126,80 @@ describe('direct JSON catalog generation', () => {
 		]);
 		generateCatalogData(fixture.slice(0, 1), directory);
 		expect(readCatalogData(directory)).toEqual(updated);
+	});
+
+	it('keeps a replaced SAP root for old plans without offering it to new ones', async () => {
+		const directory = temporaryDirectory();
+		const [original] = structuredClone(fixture);
+		generateCatalogData([original], directory);
+		const baseline = readCatalogData(directory);
+		const [oldKey] = baseline.requirements.keys();
+		const oldSelection = oldKey.split('/');
+		const [year, faculty, oldProgram] = oldSelection;
+		const incoming = structuredClone(original);
+		incoming.tree.children[0].Otjid = 'CG00999997';
+		const newProgram = `${incoming.track.Otjid}_CG00999997`;
+
+		generateCatalogData([incoming], directory);
+		const refreshed = readCatalogData(directory);
+		expect(refreshed.catalogs[year][faculty][oldProgram].legacy).toBe(true);
+		expect(isPublicData('/catalogs.json', refreshed.catalogs)).toBe(true);
+		expect(refreshed.requirements.get(oldKey)).toEqual(
+			baseline.requirements.get(oldKey)
+		);
+		expect(isDegreeSelection(refreshed.catalogs, oldSelection)).toBe(true);
+		await expect(
+			loadRequirement(
+				oldSelection,
+				undefined,
+				async (url) => new Response(readFileSync(join(directory, url), 'utf8'))
+			)
+		).resolves.toEqual(baseline.requirements.get(oldKey));
+
+		expect(
+			getSelectableCatalogPrograms(refreshed.catalogs, year, faculty).map(
+				([key]) => key
+			)
+		).toEqual([newProgram]);
+		expect(
+			getSelectableCatalogPrograms(
+				refreshed.catalogs,
+				year,
+				faculty,
+				oldSelection
+			).map(([key]) => key)
+		).toEqual(expect.arrayContaining([oldProgram, newProgram]));
+
+		generateCatalogData([incoming], directory);
+		expect(readCatalogData(directory)).toEqual(refreshed);
+
+		generateCatalogData([original], directory);
+		const restored = readCatalogData(directory);
+		expect(restored.catalogs[year][faculty][oldProgram].legacy).toBeUndefined();
+		expect(restored.catalogs[year][faculty][newProgram].legacy).toBe(true);
+	});
+
+	it('does not retire a reachable root when SAP returns multiple direct roots', () => {
+		const directory = temporaryDirectory();
+		const [initial] = structuredClone(fixture);
+		generateCatalogData([initial], directory);
+		const [oldKey] = readCatalogData(directory).requirements.keys();
+		const [year, faculty, oldProgram] = oldKey.split('/');
+		const incoming = structuredClone(initial);
+		incoming.tree.children.unshift({
+			...structuredClone(incoming.tree.children[0]),
+			Otjid: 'CG00999998'
+		});
+
+		generateCatalogData([incoming], directory);
+
+		const refreshed = readCatalogData(directory);
+		expect(
+			refreshed.catalogs[year][faculty][oldProgram].legacy
+		).toBeUndefined();
+		expect(
+			getSelectableCatalogPrograms(refreshed.catalogs, year, faculty)
+		).toHaveLength(2);
 	});
 
 	it('rejects partial malformed input before changing the previous snapshot', () => {

@@ -10,7 +10,10 @@
 	import Select from '$lib/components/Select.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import { loadRequirement } from '$lib/requirements';
-	import { getCatalogFaculty, isDegreeSelection } from '$lib/catalogSelection';
+	import {
+		getSelectableCatalogPrograms,
+		isDegreeSelection
+	} from '$lib/catalogSelection';
 
 	import { user, content } from '$lib/stores.svelte';
 
@@ -159,19 +162,19 @@
 			return [];
 		}
 
-		const entries = Object.entries(
-			getCatalogFaculty(catalogs, year, faculty) ?? {}
-		).filter(
-			(entry): entry is [string, I18N] =>
-				typeof entry[1] === 'object' && entry[1] !== null
-		);
-
-		return entries
-			.filter(([name]) => !['he', 'en'].includes(name))
-			.map(([name, degree]) => ({
-				value: name,
-				display: content.lang.lang === 'he' ? degree.he : degree.en
-			}));
+		const lang = content.lang.lang === 'he' ? 'he' : 'en';
+		const historicalLabel = lang === 'he' ? 'קטלוג קודם' : 'Previous catalog';
+		return getSelectableCatalogPrograms(
+			catalogs,
+			year,
+			faculty,
+			userDegree
+		).map(([value, program]) => ({
+			value,
+			display: program.legacy
+				? `${program[lang]} (${historicalLabel})`
+				: program[lang]
+		}));
 	}
 
 	async function getPaths(

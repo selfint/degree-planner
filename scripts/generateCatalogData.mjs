@@ -90,6 +90,35 @@ export function writeCatalogData(rawCatalogs, staticDir) {
 		rmSync(join(staticDir, '_catalogs', key), { recursive: true, force: true });
 	}
 	const catalogs = mergeCatalogs(previous.catalogs, incoming.catalogs);
+	// A complete, positively refreshed single-root track is authoritative for
+	// new choices. Retain old keys and their own trees for saved/shared plans.
+	// Do not infer retirement from a missing track or a multi-root response.
+	const refreshedScopes = new Map();
+	for (const { track, tree } of rawCatalogs) {
+		const year = `${track.Peryr}_${track.Perid}`;
+		const scope = `${year}/${track.OrgId}/${track.Otjid}`;
+		if (refreshedScopes.has(scope)) {
+			refreshedScopes.set(scope, undefined);
+		} else {
+			refreshedScopes.set(
+				scope,
+				tree.children?.map((child) => child.Otjid)
+			);
+		}
+	}
+	for (const [scope, roots] of refreshedScopes) {
+		if (!roots?.length) continue;
+		const [year, facultyId, trackId] = scope.split('/');
+		const faculty = catalogs[year]?.[facultyId];
+		if (!faculty) continue;
+		const prefix = `${trackId}_`;
+		const reachable = new Set(roots.map((root) => prefix + root));
+		for (const [key, program] of Object.entries(faculty)) {
+			if (!key.startsWith(prefix)) continue;
+			if (reachable.has(key)) delete program.legacy;
+			else if (roots.length === 1) program.legacy = true;
+		}
+	}
 	const requirements = new Map(previous.requirements);
 	for (const [key, requirement] of incoming.requirements) {
 		requirements.set(key, mergeRequirement(requirements.get(key), requirement));

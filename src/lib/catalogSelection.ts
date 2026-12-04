@@ -1,5 +1,7 @@
+type CatalogProgram = I18N & { legacy?: boolean };
+
 type FacultyCatalog = I18N & {
-	[program: string]: I18N | string | undefined;
+	[program: string]: CatalogProgram | string | undefined;
 };
 type YearCatalog = I18N & {
 	[faculty: string]: FacultyCatalog | string | undefined;
@@ -19,6 +21,28 @@ export function getCatalogFaculty(
 		return undefined;
 	const result = yearCatalog[faculty];
 	return typeof result === 'object' && result !== null ? result : undefined;
+}
+
+/** Historical curricula remain readable, but are not offered to new plans. */
+export function getSelectableCatalogPrograms(
+	catalogs: Catalogs,
+	year?: string,
+	faculty?: string,
+	savedDegree?: Degree
+): [string, CatalogProgram][] {
+	return Object.entries(
+		getCatalogFaculty(catalogs, year, faculty) ?? {}
+	).filter((entry): entry is [string, CatalogProgram] => {
+		const [key, program] = entry;
+		return (
+			typeof program === 'object' &&
+			program !== null &&
+			(!program.legacy ||
+				(savedDegree?.[0] === year &&
+					savedDegree?.[1] === faculty &&
+					savedDegree?.[2] === key))
+		);
+	});
 }
 
 /** Validate the entire tuple together so program/faculty/year stay correlated. */

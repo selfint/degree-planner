@@ -39,6 +39,10 @@ export default defineConfig({
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}', 'scripts/**/*.{test,spec}.mjs'],
 		// The live SAP suite runs separately via test:sap.
-		exclude: [...configDefaults.exclude, 'scripts/SAPClient.test.mjs']
+		exclude: [
+			...configDefaults.exclude,
+			'scripts/SAPClient.test.mjs',
+			'scripts/SAPCatalogRoots.live.test.mjs'
+		]
 	}
 });

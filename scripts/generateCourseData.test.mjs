@@ -169,9 +169,8 @@ describe('empty and malformed SAP prerequisite rows', () => {
 	});
 
 	const past = { Peryr: '2024', Perid: '201' };
-	const current = { PiqYear: '2026', PiqSession: '200' };
 
-	function historicalCourse(id, rows) {
+	function courseWithPrerequisites(id, rows) {
 		return {
 			Otjid: id,
 			...sapPrerequisites(rows),
@@ -180,7 +179,7 @@ describe('empty and malformed SAP prerequisite rows', () => {
 	}
 
 	function motionAnalysis() {
-		return historicalCourse('SM03360036', [
+		return courseWithPrerequisites('SM03360036', [
 			['03350010', '('],
 			['00000000', ')', 'AND'],
 			['03360506', '('],
@@ -198,24 +197,19 @@ describe('empty and malformed SAP prerequisite rows', () => {
 		]);
 	}
 
-	it('keeps the published Motion Analysis behavior for the exact historical record', () => {
-		expect(
-			getConnections(motionAnalysis(), past, current).dependencies
-		).toEqual([
-			['03350010'],
-			['03360506'],
-			['00840506', '00360101'],
-			['03350010', '03360520']
+	it('recovers the live Motion Analysis rule as one five-course route', () => {
+		expect(getConnections(motionAnalysis(), past).dependencies).toEqual([
+			['00360101', '00840506', '03350010', '03360506', '03360520']
 		]);
 	});
 
-	it('keeps the published Algorithms behavior for the exact historical record', () => {
+	it('recovers all three Algorithms alternatives despite an extra close', () => {
 		const [first, second, third] = [
 			['02340247', '00940412'],
 			['00460002', '01040034'],
 			['01040291', '01040034']
 		];
-		const raw = historicalCourse('SM02360021', [
+		const raw = courseWithPrerequisites('SM02360021', [
 			['00000000', '('],
 			[first[0]],
 			['00000000', '', 'AND'],
@@ -235,36 +229,60 @@ describe('empty and malformed SAP prerequisite rows', () => {
 			[third[1]],
 			['00000000', ')']
 		]);
-		expect(getConnections(raw, past, current).dependencies).toEqual([
-			first,
+		expect(getConnections(raw, past).dependencies).toEqual([
 			second,
-			third
+			first.slice().sort(),
+			third.slice().sort()
 		]);
 	});
 
-	it('rejects current, changed, and unrecognized malformed input', () => {
+	it('does not depend on a code, term, or current-offering status', () => {
 		const raw = motionAnalysis();
-		expect(() => getConnections(raw, past)).toThrow(
-			'Missing closing prerequisite bracket'
-		);
-		expect(() =>
-			getConnections(raw, { ...past, Perid: '200' }, current)
-		).toThrow('Missing closing prerequisite bracket');
-		raw.SmOfferedPeriodSet.results.push({ Peryr: '2026', Perid: '200' });
-		expect(() => getConnections(raw, past, current)).toThrow(
-			'Missing closing prerequisite bracket'
-		);
-		raw.SmOfferedPeriodSet.results.pop();
-		raw.SmPrereq.results[1].Operator = 'OR';
-		expect(() => getConnections(raw, past, current)).toThrow(
-			'Missing closing prerequisite bracket'
+		raw.Otjid = 'SM00000001';
+		raw.SmOfferedPeriodSet.results = [{ Peryr: '2026', Perid: '200' }];
+		expect(
+			getConnections(raw, { Peryr: '2026', Perid: '200' }).dependencies
+		).toEqual([['00360101', '00840506', '03350010', '03360506', '03360520']]);
+	});
+
+	it('rejects one-parenthesis repairs that disagree on AND/OR grouping', () => {
+		const raw = sapPrerequisites([
+			['01130013', '(', 'OR'],
+			['01140077', '', 'AND'],
+			['01140078']
+		]);
+		expect(() => getConnections(raw)).toThrow(
+			'Ambiguous prerequisite parentheses'
 		);
 	});
 
-	it('uses fixed SAP input instead of the retained rule when a bracket is corrected', () => {
+	it('compares rules by required courses, not duplicate or redundant routes', () => {
+		const raw = sapPrerequisites([
+			['01130013', '', 'OR'],
+			['01130013', '(', 'AND'],
+			['01140077']
+		]);
+		expect(getConnections(raw).dependencies).toEqual([['01130013']]);
+	});
+
+	it('does not repair multiple missing parentheses or a missing operand', () => {
+		const multiple = sapPrerequisites([
+			['00000000', '('],
+			['01130013', '(']
+		]);
+		expect(() => getConnections(multiple)).toThrow(
+			'Missing closing prerequisite bracket'
+		);
+		const incomplete = sapPrerequisites([['01130013', '(', 'AND']]);
+		expect(() => getConnections(incomplete)).toThrow(
+			'Expected prerequisite module'
+		);
+	});
+
+	it('uses fixed SAP input directly when a bracket is corrected', () => {
 		const raw = motionAnalysis();
 		raw.SmPrereq.results.push({ ...raw.SmPrereq.results.at(-1) });
-		const [route] = getConnections(raw, past, current).dependencies;
+		const [route] = getConnections(raw, past).dependencies;
 		expect([...new Set(route)]).toEqual([
 			'03350010',
 			'03360506',
@@ -272,7 +290,7 @@ describe('empty and malformed SAP prerequisite rows', () => {
 			'00360101',
 			'03360520'
 		]);
-		expect(getConnections(raw, past, current).dependencies).toHaveLength(1);
+		expect(getConnections(raw, past).dependencies).toHaveLength(1);
 	});
 });
 

@@ -9,13 +9,17 @@ concurrency:
   group: planit-data-publication
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   generate-data:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      candidate_sha: ${{ steps.publish.outputs.candidate_sha }}
 
     steps:
       - name: Checkout repository
@@ -36,6 +40,41 @@ jobs:
         run: node scripts/validateCatalogData.mjs
 
       - name: Publish the validated data candidate
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publishDataCandidate.sh
+
+  start-candidate-checks:
+    needs: generate-data
+    if: needs.generate-data.outputs.candidate_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start Test and Pages validation without deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ needs.generate-data.outputs.candidate_sha }}
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          echo "Data candidate: \`$CANDIDATE_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+          dispatch() {
+            local workflow="$1" payload="$2" response url
+            response=$(gh api --method POST \
+              -H 'X-GitHub-Api-Version: 2026-03-10' \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/dispatches" \
+              --input - <<< "$payload") || return
+            url=$(jq -er '.html_url | strings | select(length > 0)' <<< "$response") || return
+            printf '%s: %s\n' "$workflow" "$url" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+
+          # Use trusted main workflow definitions, with the candidate pinned as input.
+          # These are separate validation runs; the pending PR-event runs are unchanged.
+          result=0
+          dispatch test.yml "$(jq -nc --arg sha "$CANDIDATE_SHA" \
+            '{ref:"main",inputs:{data_candidate_sha:$sha}}')" || result=1
+          dispatch pages-staging.yml "$(jq -nc --arg sha "$CANDIDATE_SHA" \
+            '{ref:"main",inputs:{staging_ref:$sha,deploy:false}}')" || result=1
+          exit "$result"

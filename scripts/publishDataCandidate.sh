@@ -22,6 +22,12 @@ fi
 
 # Include added and removed generated files, not just unstaged tracked changes.
 git add -A -- "${paths[@]}"
+while IFS= read -r -d '' path; do
+    case "$path" in
+        static/courseData.json|static/catalogs.json|static/_catalogs/*.json) ;;
+        *) echo "Refusing to publish a non-generated path: $path" >&2; exit 1 ;;
+    esac
+done < <(git diff --cached --no-renames --name-only -z)
 tree=$(git write-tree)
 pending=$(remote_tip "$candidate_ref")
 if [[ -n $pending ]]; then
@@ -75,4 +81,10 @@ else
         fi
         echo "Use existing data pull request: $pr"
     fi
+fi
+
+# Only start new validation after an actual publication. An unchanged or
+# superseded candidate must not fire another full browser test suite.
+if [[ $keep_pending == false && -n ${GITHUB_OUTPUT:-} ]]; then
+    printf 'candidate_sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 fi

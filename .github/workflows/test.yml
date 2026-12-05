@@ -5,6 +5,15 @@ on:
     branches: ['main', 'staging']
   pull_request:
     branches: ['main', 'staging']
+  workflow_dispatch:
+    inputs:
+      data_candidate_sha:
+        description: 'Exact generated data commit to validate'
+        type: string
+        required: true
+
+permissions:
+  contents: read
 
 # Disable PostHog ingestion in locally built test artifacts.
 env:
@@ -16,6 +25,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.data_candidate_sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -49,6 +61,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.data_candidate_sha }}
+          persist-credentials: false
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
@@ -110,6 +125,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.data_candidate_sha }}
+          persist-credentials: false
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
@@ -128,6 +146,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.data_candidate_sha }}
+          persist-credentials: false
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
@@ -156,12 +177,13 @@ jobs:
       PLANIT_QA_PREBUILT: '1'
       PLAYWRIGHT_BASE_URL: http://localhost:4173
       STORYBOOK_TEST_BASE_URL: http://localhost:4175
-      QA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      QA_BUILD_SHA: ${{ inputs.data_candidate_sha || github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout the exact event head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.data_candidate_sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
@@ -184,7 +206,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: local-console-mobile-${{ github.event.pull_request.head.sha || github.sha }}
+          name: local-console-mobile-${{ inputs.data_candidate_sha || github.event.pull_request.head.sha || github.sha }}
           path: |
             test-results/local-preview/
             test-results/local-rails/

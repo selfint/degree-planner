@@ -113,14 +113,14 @@ function isEmptyPrerequisiteMarker(row) {
 	);
 }
 
-class PrerequisiteBracketError extends Error {}
+class PrerequisiteSyntaxError extends Error {}
 
 /**
  * SAP emits prefix opening brackets and postfix operators. An operator may
  * follow a course, a closing bracket, or appear on its own zero-ID row.
  * PlanIt stores the expression as a list of alternative complete routes.
  */
-function getPrerequisiteAlternatives(rows) {
+function getPrerequisiteAlternatives(rows, scope) {
 	if (
 		rows.length === 0 ||
 		(rows.length === 1 &&
@@ -151,20 +151,33 @@ function getPrerequisiteAlternatives(rows) {
 			throw new Error(`Empty prerequisite line ${row.LineNumber}`);
 	}
 
+	try {
+		return parsePrerequisiteTokens(tokens);
+	} catch (error) {
+		if (!(error instanceof PrerequisiteSyntaxError)) throw error;
+		const recovered = recoverPrerequisiteParenthesis(tokens);
+		if (!recovered) throw error;
+		console.warn(
+			`SAP prerequisites for ${scope}: repaired one unmatched parenthesis`
+		);
+		return recovered;
+	}
+}
+
+function parsePrerequisiteTokens(tokens, maxRoutes = 4096) {
 	let cursor = 0;
-	const maxRoutes = 4096;
 	function readOperand() {
 		const token = tokens[cursor++];
 		if (token === '(') {
 			const alternatives = readOr();
 			if (tokens[cursor++] !== ')')
-				throw new PrerequisiteBracketError(
+				throw new PrerequisiteSyntaxError(
 					'Missing closing prerequisite bracket'
 				);
 			return alternatives;
 		}
 		if (token === undefined || !/^\d{8}$/.test(token))
-			throw new Error(
+			throw new PrerequisiteSyntaxError(
 				`Expected prerequisite module, got ${token ?? 'end of input'}`
 			);
 		return [[token]];
@@ -200,89 +213,94 @@ function getPrerequisiteAlternatives(rows) {
 	if (cursor !== tokens.length) {
 		const token = tokens[cursor];
 		if (token === ')')
-			throw new PrerequisiteBracketError(
+			throw new PrerequisiteSyntaxError(
 				'Unexpected closing prerequisite bracket'
 			);
-		throw new Error(`Unexpected prerequisite token ${token}`);
+		throw new PrerequisiteSyntaxError(`Unexpected prerequisite token ${token}`);
 	}
 	return routes;
 }
 
-// These two Spring 2024–25 records contain malformed source brackets.
-// Preserve only the previously published rules (ea22a7e), not an inferred
-// interpretation. Match the exact course, term and ordered logical input so
-// that a changed or corrected SAP rule is never silently treated as stale.
-const retainedHistoricalPrerequisites = new Map([
-	[
-		'SM03360036/2024/201',
-		{
-			rows: '(03350010 )AND (03360506 AND (00840506 AND 00360101 ) AND ( 03350010 AND 03360520 )',
-			dependencies: [
-				['03350010'],
-				['03360506'],
-				['00840506', '00360101'],
-				['03350010', '03360520']
-			]
-		}
-	],
-	[
-		'SM02360021/2024/201',
-		{
-			rows: '( 02340247 AND 00940412 ) OR ( 00460002 AND 01040034 ) ) OR ( 01040291 AND 01040034 )',
-			dependencies: [
-				['02340247', '00940412'],
-				['00460002', '01040034'],
-				['01040291', '01040034']
-			]
-		}
-	]
-]);
-
-function getSourcePrerequisites(course, header, current) {
-	const rows = course.SmPrereq.results;
-	try {
-		return getPrerequisiteAlternatives(rows);
-	} catch (error) {
-		const scope = `${course.Otjid}/${header?.Peryr}/${header?.Perid}`;
-		const retained = retainedHistoricalPrerequisites.get(scope);
-		if (
-			error instanceof PrerequisiteBracketError &&
-			retained &&
-			current &&
-			(header.Peryr < current.PiqYear ||
-				(header.Peryr === current.PiqYear &&
-					header.Perid < current.PiqSession)) &&
-			getCurrent(course, current) === false &&
-			retained.rows ===
-				rows
-					.map(
-						({ Bracket, ModuleId, Operator }) =>
-							Bracket.trim() +
-							(ModuleId.trim() === '00000000' ? '' : ModuleId.trim()) +
-							Operator.trim()
-					)
-					.join(' ')
-		) {
-			console.warn(
-				`SAP ${scope}: retaining previously published prerequisites for an unchanged malformed historical rule`
-			);
-			return structuredClone(retained.dependencies);
-		}
-		throw new Error(`SAP prerequisites for ${scope}: ${error.message}`, {
-			cause: error
-		});
+// Positive AND/OR expressions are equivalent exactly when they have the
+// same minimal sets of required courses. Drop duplicates and supersets.
+function minimalPrerequisiteRoutes(routes) {
+	const keys = [
+		...new Set(routes.map((route) => [...new Set(route)].sort().join(',')))
+	];
+	const candidates = keys
+		.sort((a, b) => a.length - b.length)
+		.map((key) => key.split(','));
+	const minimal = [];
+	for (const route of candidates) {
+		const courses = new Set(route);
+		if (!minimal.some((other) => other.every((id) => courses.has(id))))
+			minimal.push(route);
 	}
+	return minimal.sort((a, b) => a.join(',').localeCompare(b.join(',')));
+}
+
+function recoverPrerequisiteParenthesis(tokens) {
+	const imbalance = tokens.reduce(
+		(balance, token) => balance + (token === '(' ? 1 : token === ')' ? -1 : 0),
+		0
+	);
+	// Bound the exceptional path. Never reinterpret otherwise balanced input
+	// or try to recover a course ID or operator.
+	if (Math.abs(imbalance) !== 1 || tokens.length > 128) return undefined;
+	const excess = imbalance > 0 ? '(' : ')';
+	const missing = imbalance > 0 ? ')' : '(';
+	const seen = new Set();
+	let recovered;
+	let signature;
+
+	function consider(candidate) {
+		const key = candidate.join(' ');
+		if (seen.has(key)) return;
+		seen.add(key);
+		let routes;
+		try {
+			routes = parsePrerequisiteTokens(candidate, 512);
+		} catch (error) {
+			if (error instanceof PrerequisiteSyntaxError) return;
+			throw error;
+		}
+		const minimal = minimalPrerequisiteRoutes(routes);
+		const candidateSignature = JSON.stringify(minimal);
+		if (signature !== undefined && candidateSignature !== signature)
+			throw new PrerequisiteSyntaxError('Ambiguous prerequisite parentheses');
+		signature = candidateSignature;
+		recovered = minimal;
+	}
+
+	// Try both explanations (missing or extra delimiter), across all positions.
+	// Return a rule only if every grammatically valid repair agrees.
+	for (let i = 0; i <= tokens.length; i++) {
+		consider([...tokens.slice(0, i), missing, ...tokens.slice(i)]);
+		if (tokens[i] === excess)
+			consider([...tokens.slice(0, i), ...tokens.slice(i + 1)]);
+	}
+	return recovered;
 }
 
 /**
  * Get the course connections including prerequisites and exclusive courses.
  * @param {Object} courseSAPInfo - The course SAP information object.
  * @param {CourseHeader | undefined} [header] - The exact requested SAP offering.
- * @param {SemesterYear | undefined} [current] - The current SAP term.
  * @returns {CourseConnections}
  */
-export function getConnections(courseSAPInfo, header, current) {
-	const dependencies = getSourcePrerequisites(courseSAPInfo, header, current);
+export function getConnections(courseSAPInfo, header) {
+	const scope = `${courseSAPInfo.Otjid}/${header?.Peryr}/${header?.Perid}`;
+	let dependencies;
+	try {
+		dependencies = getPrerequisiteAlternatives(
+			courseSAPInfo.SmPrereq.results,
+			scope
+		);
+	} catch (error) {
+		throw new Error(`SAP prerequisites for ${scope}: ${error.message}`, {
+			cause: error
+		});
+	}
 
 	const exclusive = [];
 	for (const relation of courseSAPInfo.SmRelations.results) {
@@ -462,7 +480,7 @@ export async function generateCourseData(top = 10000) {
 			throw new Error(
 				`Unexpected SAP course ${raw.Otjid}, expected ${header.Otjid}`
 			);
-		return getConnections(raw, header, currentYear);
+		return getConnections(raw, header);
 	});
 
 	const courseData = [];

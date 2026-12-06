@@ -614,6 +614,14 @@ test('a failed worker replacement never announces an available update', async ({
 	await expect(page.getByTestId('pwa-update-banner')).toHaveCount(0);
 });
 
+// Identify the document itself: WebKit's timeOrigin can move without a reload.
+async function documentId(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const current = document as Document & { __planitTestDocumentId?: string };
+		return (current.__planitTestDocumentId ??= crypto.randomUUID());
+	});
+}
+
 test('accepting an update preserves saved data and rejects other open draft tabs across immutable deployments', async ({
 	page,
 	context,
@@ -633,7 +641,7 @@ test('accepting an update preserves saved data and rejects other open draft tabs
 	const savedBefore = await page.evaluate(() =>
 		localStorage.getItem('userData')
 	);
-	const initialTime = await page.evaluate(() => performance.timeOrigin);
+	const initialDocument = await documentId(page);
 	const retiredPaths = [...firstDeployment.networkAssets.keys()].filter(
 		(path) => !deployments.get(2)!.networkAssets.has(path)
 	);
@@ -675,7 +683,7 @@ test('accepting an update preserves saved data and rejects other open draft tabs
 
 	const otherTab = await context.newPage();
 	await ready(otherTab);
-	const otherTime = await otherTab.evaluate(() => performance.timeOrigin);
+	const otherDocument = await documentId(otherTab);
 	await moveWishlistCourse(page, '02340124', 1);
 	await moveWishlistCourse(otherTab, '02340141', 0);
 	const otherDraft = await otherTab
@@ -773,8 +781,8 @@ test('accepting an update preserves saved data and rejects other open draft tabs
 	expect(await workerVersion(page, 'active')).toBe(v1);
 	expect(await workerVersion(page, 'waiting')).toBe(v2);
 	expect(await workerVersion(otherTab, 'controller')).toBe(v1);
-	expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialTime);
-	expect(await otherTab.evaluate(() => performance.timeOrigin)).toBe(otherTime);
+	expect(await documentId(page)).toBe(initialDocument);
+	expect(await documentId(otherTab)).toBe(otherDocument);
 	expect(reloads).toBe(0);
 	expect(otherReloads).toBe(0);
 	await expect(
@@ -813,10 +821,8 @@ test('accepting an update preserves saved data and rejects other open draft tabs
 	);
 	expect(await workerVersion(page, 'active')).toBe(v2);
 	expect(await workerVersion(page, 'waiting')).toBeNull();
-	expect(await page.evaluate(() => performance.timeOrigin)).not.toBe(
-		initialTime
-	);
-	const newDocumentTime = await page.evaluate(() => performance.timeOrigin);
+	const updatedDocument = await documentId(page);
+	expect(updatedDocument).not.toBe(initialDocument);
 	expect(await page.evaluate(() => localStorage.getItem('userData'))).toBe(
 		savedDraft
 	);
@@ -902,9 +908,7 @@ test('accepting an update preserves saved data and rejects other open draft tabs
 				!loadedV2Assets.includes(path)
 		)
 	).toBe(true);
-	expect(await page.evaluate(() => performance.timeOrigin)).toBe(
-		newDocumentTime
-	);
+	expect(await documentId(page)).toBe(updatedDocument);
 	expect(await page.evaluate(() => localStorage.getItem('userData'))).toBe(
 		savedDraft
 	);

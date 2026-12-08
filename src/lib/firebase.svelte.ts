@@ -195,7 +195,7 @@ async function writeFirebase(
 ): Promise<UserData> {
 	const userDoc = getUserDocRef(firebase);
 	if (userDoc === undefined) {
-		return data;
+		throw new Error('Cannot save the cloud plan without a signed-in account');
 	}
 
 	assertPlanWritable();

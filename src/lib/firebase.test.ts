@@ -3,7 +3,10 @@ import { observeAnalyticsAuth } from './analyticsAuth';
 
 const mocks = vi.hoisted(() => ({
 	app: {},
-	auth: { setPersistence: vi.fn(), currentUser: { uid: 'test-user' } },
+	auth: {
+		setPersistence: vi.fn(),
+		currentUser: { uid: 'test-user' } as { uid: string } | null
+	},
 	firestore: {},
 	analytics: {},
 	isSupported: vi.fn(),
@@ -46,9 +49,12 @@ import {
 	startOptionalAnalytics
 } from './firebase.svelte';
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.resetAllMocks();
+	const { doc } = await import('firebase/firestore');
+	vi.mocked(doc).mockReturnValue({} as never);
 	policy.analyticsEnabled = true;
+	mocks.auth.currentUser = { uid: 'test-user' };
 	mocks.auth.setPersistence.mockResolvedValue(undefined);
 	mocks.isSupported.mockResolvedValue(false);
 	mocks.getAnalytics.mockReturnValue(mocks.analytics);
@@ -89,6 +95,23 @@ describe('Firebase plan serialization', () => {
 			});
 		}
 	);
+});
+
+it('rejects a cloud save after sign-out instead of treating it as saved', async () => {
+	const { setDoc } = await import('firebase/firestore');
+	const storage = buildFirebaseStorage(await initFirebase());
+	mocks.auth.currentUser = null;
+
+	const draft: UserData = {
+		exemptions: [],
+		semesters: [['02340124']],
+		currentSemester: 0,
+		wishlist: []
+	};
+	await expect(storage.write(draft)).rejects.toThrow(
+		'Cannot save the cloud plan without a signed-in account'
+	);
+	expect(setDoc).not.toHaveBeenCalled();
 });
 
 describe('Firebase startup', () => {
@@ -157,10 +180,6 @@ it('staging preserves Firebase auth and Firestore without probing or initializin
 });
 
 describe('persisted account snapshot provenance', () => {
-	beforeEach(async () => {
-		const { doc } = await import('firebase/firestore');
-		vi.mocked(doc).mockReturnValue({} as never);
-	});
 	it.each([true, false])('read pending writes=%s', async (pending) => {
 		const { getDoc } = await import('firebase/firestore');
 		const { isPersistedPlan } = await import('./ownSavedPlanView');

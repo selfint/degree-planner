@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { trackFirstDegreeSelection } from '$lib/analytics';
 	import { resolve } from '$app/paths';
+	import { onMount, tick } from 'svelte';
+	import { isStaging } from '$lib/deploymentEnvironment';
+	import planitLogo from '$lib/assets/logo.webp';
 	import { user, content, writeStorage, setUser } from '$lib/stores.svelte';
 
 	import DegreeSection from './components/DegreeSection.svelte';
@@ -67,6 +70,45 @@
 	});
 
 	let buttonNamespace = $state('');
+
+	const inviteHash = '#friend-invite-preview';
+	let inviteOpened = $state(false);
+	let inviteQr = $state('');
+	let inviteQrError = $state(false);
+	let friendsSection: HTMLElement;
+	const inviteStrings = $derived(content.lang.settings.inviteQr);
+
+	onMount(() => {
+		if (!isStaging) return;
+		const readInvite = async () => {
+			inviteOpened = location.hash === inviteHash;
+			if (!inviteOpened) return;
+			await tick();
+			friendsSection?.scrollIntoView({ block: 'start' });
+		};
+		void readInvite();
+		window.addEventListener('hashchange', readInvite);
+		return () => window.removeEventListener('hashchange', readInvite);
+	});
+
+	async function toggleInviteQr() {
+		if (inviteQr) {
+			inviteQr = '';
+			return;
+		}
+		inviteQrError = false;
+		try {
+			const { toDataURL } = await import('qrcode');
+			const invite = location.origin + resolve('/app/settings') + inviteHash;
+			inviteQr = await toDataURL(invite, {
+				errorCorrectionLevel: 'H',
+				margin: 4,
+				scale: 8
+			});
+		} catch {
+			inviteQrError = true;
+		}
+	}
 </script>
 
 <div class="settings-page">
@@ -170,17 +212,74 @@
 		</section>
 	{/if}
 
-	<section aria-labelledby="settings-friends">
+	<section aria-labelledby="settings-friends" bind:this={friendsSection}>
 		<h2 class="section-title" id="settings-friends">
 			{content.lang.settings.friends}
 		</h2>
-		<p class="text-sm text-content-secondary">
-			{content.lang.settings.noFriends}
-		</p>
+		{#if isStaging && inviteOpened}
+			<p class="text-sm" role="status">{inviteStrings.arrival}</p>
+		{:else}
+			<p class="text-sm text-content-secondary">
+				{content.lang.settings.noFriends}
+			</p>
+		{/if}
+		{#if isStaging}
+			<div class="mt-2">
+				<AsyncButton variant="secondary" onclick={toggleInviteQr}>
+					{inviteQr ? inviteStrings.hide : inviteStrings.show}
+				</AsyncButton>
+			</div>
+			{#if inviteQrError}
+				<p class="mt-2 text-sm" role="alert">{inviteStrings.error}</p>
+			{/if}
+			{#if inviteQr}
+				<figure class="mt-2 grid gap-1.5">
+					<div class="invite-qr">
+						<img
+							src={inviteQr}
+							alt={inviteStrings.alt}
+							width="248"
+							height="248"
+						/>
+						<span class="invite-qr-logo" aria-hidden="true">
+							<img src={planitLogo} alt="" width="30" height="30" />
+						</span>
+					</div>
+					<figcaption class="text-sm text-content-secondary">
+						{inviteStrings.instructions}
+					</figcaption>
+				</figure>
+			{/if}
+		{/if}
 	</section>
 </div>
 
 <style>
+	.invite-qr {
+		position: relative;
+		inline-size: min(100%, 248px);
+	}
+	.invite-qr > img {
+		display: block;
+		inline-size: 100%;
+		block-size: auto;
+	}
+	.invite-qr-logo {
+		position: absolute;
+		inset: 50% auto auto 50%;
+		transform: translate(-50%, -50%);
+		display: grid;
+		place-items: center;
+		inline-size: 16%;
+		aspect-ratio: 1;
+		padding: 2px;
+		background: white;
+		border-radius: 4px;
+	}
+	.invite-qr-logo img {
+		inline-size: 100%;
+		block-size: auto;
+	}
 	.settings-page {
 		position: relative;
 		display: grid;

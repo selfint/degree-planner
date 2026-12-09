@@ -37,7 +37,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Guest: Story = {};
+export const Guest: Story = {
+	play: async ({ canvasElement }) => {
+		const heading = canvasElement.querySelector('#settings-friends');
+		await expect(heading).toBeVisible();
+		await expect(heading?.textContent).toMatch(/^(Friends|חברים)$/);
+	}
+};
 export const SignedIn: Story = {
 	parameters: { planner: { signedIn: true } }
 };

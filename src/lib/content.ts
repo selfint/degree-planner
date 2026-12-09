@@ -158,6 +158,8 @@ export const cms = {
 			signInWith: 'Sign in with',
 			signOut: 'Sign out',
 			guest: 'Guest',
+			friends: 'Friends',
+			noFriends: 'No friends yet',
 			noPath: 'Degree has no paths'
 		},
 		plan: {
@@ -386,6 +388,8 @@ export const cms = {
 			signInWith: 'התחבר דרך',
 			signOut: 'התנתק',
 			guest: 'אורח',
+			friends: 'חברים',
+			noFriends: 'אין חברים עדיין',
 			noPath: 'אין מסלולים בתואר'
 		},
 		plan: {

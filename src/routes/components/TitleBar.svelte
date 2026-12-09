@@ -10,7 +10,6 @@
 	import Nav from './Nav.svelte';
 
 	import { content } from '$lib/preferences.svelte';
-	import Settings from '$lib/components/Settings.svelte';
 	import GetStartedLink from '$lib/components/GetStartedLink.svelte';
 	import { browserLink } from '$lib/browserLinks';
 
@@ -89,7 +88,15 @@
 			<Nav target="catalog">{content.lang.header.catalog}</Nav>
 			<Nav target="plan">{content.lang.header.plan}</Nav>
 			<Nav target="settings">
-				<span aria-hidden="true"><Settings /></span>
+				<svg
+					viewBox="0 0 24 24"
+					class="h-6 w-6"
+					fill="currentColor"
+					aria-hidden="true"
+				>
+					<circle cx="12" cy="7" r="4" />
+					<path d="M4 20a8 8 0 0 1 16 0v1H4z" />
+				</svg>
 				<span class="sr-only">{content.lang.landing.settings.header}</span>
 			</Nav>
 		</nav>

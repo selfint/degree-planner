@@ -169,6 +169,15 @@
 			</CourseRow>
 		</section>
 	{/if}
+
+	<section aria-labelledby="settings-friends">
+		<h2 class="section-title" id="settings-friends">
+			{content.lang.settings.friends}
+		</h2>
+		<p class="text-sm text-content-secondary">
+			{content.lang.settings.noFriends}
+		</p>
+	</section>
 </div>
 
 <style>

@@ -11,6 +11,7 @@
 		circleFragment,
 		compareChoices,
 		readCircleFragment,
+		roomForSemester,
 		type CircleRoom,
 		type CircleShare
 	} from '$lib/friendCircles';
@@ -49,7 +50,13 @@
 	);
 	const semesterCourses = $derived(user.d.semesters[slot] ?? []);
 	const semesterSlots = $derived(user.d.semesters.map((_, index) => index));
-	const room = $derived(rooms.find((item) => item.circle.id === selected));
+	const room = $derived(roomForSemester(rooms, slot, selected));
+	const savedRooms = $derived(
+		rooms.filter((item) => item.semester !== undefined)
+	);
+	const pendingRoom = $derived(
+		pending && savedRooms.find((item) => item.circle.id === pending?.circle.id)
+	);
 	const canShare = $derived(user.persisted && semesterCourses.length > 0);
 
 	function semesterName(index: number) {
@@ -115,7 +122,9 @@
 				};
 				person = parsed.person;
 				rooms = parsed.rooms;
-				selected = rooms[0]?.circle.id ?? '';
+				const savedRoom = rooms.find((item) => item.semester !== undefined);
+				selected = savedRoom?.circle.id ?? '';
+				semester = savedRoom?.semester;
 			} else person = crypto.randomUUID();
 		} catch {
 			error = tr(
@@ -131,7 +140,10 @@
 	function useInvite() {
 		if (!pending) return;
 		try {
-			persist(acceptCircleShare(rooms, pending, person));
+			const localSemester = pendingRoom?.semester ?? slot;
+			if (!semesterSlots.includes(localSemester)) return;
+			persist(acceptCircleShare(rooms, pending, person, localSemester));
+			semester = localSemester;
 			selected = pending.circle.id;
 			pending = undefined;
 			history.replaceState(
@@ -169,7 +181,7 @@
 				location.origin +
 				withBase('/app/friends') +
 				circleFragment({ circle, choice });
-			const next = acceptCircleShare(rooms, { circle }, person);
+			const next = acceptCircleShare(rooms, { circle }, person, slot);
 			persist(
 				choice
 					? next.map((item) =>
@@ -325,16 +337,25 @@
 						}}>{tr('Close demo', 'סגירת הדגמה')}</Button
 					>
 				{:else if !storyPreview && !pending}
-					{#if rooms.length > 1}
+					{#if savedRooms.length > 1}
 						<select
 							aria-label={tr('Circle', 'מעגל')}
-							value={selected}
+							value={room?.circle.id ?? ''}
 							onchange={(e) => {
-								selected = e.currentTarget.value;
+								const chosen = savedRooms.find(
+									(item) => item.circle.id === e.currentTarget.value
+								);
+								if (chosen) {
+									selected = chosen.circle.id;
+									semester = chosen.semester;
+								}
 								clearCheck();
 							}}
 						>
-							{#each rooms as item, index (item.circle.id)}
+							{#if !room}<option value="" disabled
+									>{tr('New circle', 'מעגל חדש')}</option
+								>{/if}
+							{#each savedRooms as item, index (item.circle.id)}
 								<option value={item.circle.id}
 									>{item.circle.term} · {index + 1}</option
 								>
@@ -379,6 +400,22 @@
 				class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-sm"
 			>
 				<span>{pending.circle.term}</span>
+				{#if !pendingRoom}
+					<label class="flex flex-wrap items-center gap-2">
+						{tr('Your semester', 'הסמסטר שלך')}
+						<select
+							value={slot}
+							onchange={(e) => {
+								semester = Number(e.currentTarget.value);
+								clearCheck();
+							}}
+						>
+							{#each semesterSlots as i (i)}
+								<option value={i}>{semesterName(i)}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
 				<Button variant="primary" onclick={useInvite}
 					>{pending.choice
 						? tr('Compare courses', 'השוואת קורסים')

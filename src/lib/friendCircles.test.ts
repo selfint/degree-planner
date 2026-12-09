@@ -3,7 +3,8 @@ import {
 	acceptCircleShare,
 	circleFragment,
 	compareChoices,
-	readCircleFragment
+	readCircleFragment,
+	roomForSemester
 } from './friendCircles';
 
 const circle = {
@@ -52,6 +53,49 @@ describe('semester circle links', () => {
 				visitor
 			)[0].friends[0].courses
 		).toEqual([]);
+	});
+	it('keeps shared semesters separate while each student uses their own plan slot', () => {
+		const spring = {
+			...circle,
+			id: '00000000-0000-4000-8000-000000000003',
+			term: 'Spring 2'
+		};
+		const winter = { ...circle, term: 'Winter 2' };
+		const sender = acceptCircleShare([], { circle: winter }, person, 3);
+		expect(roomForSemester(sender, 4, winter.id)).toBeUndefined();
+		const both = acceptCircleShare(sender, { circle: spring }, person, 4);
+		expect(roomForSemester(both, 3, spring.id)?.circle).toEqual(winter);
+		expect(roomForSemester(both, 4, winter.id)?.circle).toEqual(spring);
+		const winterImport = acceptCircleShare(
+			[],
+			{ circle: winter, choice },
+			visitor,
+			0
+		);
+		const springShare = readCircleFragment(
+			circleFragment({
+				circle: spring,
+				choice: { ...choice, updated: 3, courses: ['02340141'] }
+			})
+		);
+		const imports = acceptCircleShare(winterImport, springShare, visitor, 1);
+		expect(imports[0]).toEqual(winterImport[0]);
+		expect(imports[1]).toMatchObject({
+			semester: 1,
+			friends: [{ courses: ['02340141'] }]
+		});
+		expect(
+			acceptCircleShare(imports, { circle: winter, choice }, visitor, 1)[0]
+				.semester
+		).toBe(0);
+		expect(() =>
+			acceptCircleShare(
+				imports,
+				{ circle: { ...winter, term: spring.term }, choice },
+				visitor,
+				1
+			)
+		).toThrow();
 	});
 	it('shows overlaps ahead of friends-only courses', () => {
 		expect(

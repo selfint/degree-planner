@@ -7,7 +7,21 @@ export type Choice = {
 	courses: string[];
 };
 export type CircleShare = { circle: Circle; choice?: Choice };
-export type CircleRoom = { circle: Circle; own?: Choice; friends: Choice[] };
+export type CircleRoom = {
+	circle: Circle;
+	semester?: number; // Local plan slot. Students need not be in the same year.
+	own?: Choice;
+	friends: Choice[];
+};
+
+export function roomForSemester(
+	rooms: CircleRoom[],
+	semester: number,
+	selected: string
+): CircleRoom | undefined {
+	const matching = rooms.filter((room) => room.semester === semester);
+	return matching.find((room) => room.circle.id === selected) ?? matching[0];
+}
 
 const id = (value: unknown): value is string =>
 	typeof value === 'string' &&
@@ -69,7 +83,8 @@ export function readCircleFragment(hash: string): CircleShare {
 export function acceptCircleShare(
 	rooms: CircleRoom[],
 	share: CircleShare,
-	ownId: string
+	ownId: string,
+	semester?: number
 ): CircleRoom[] {
 	const room = rooms.find((item) => item.circle.id === share.circle.id) ?? {
 		circle: share.circle,
@@ -88,7 +103,15 @@ export function acceptCircleShare(
 			];
 		}
 	}
-	const updated = { ...room, friends };
+	if (room.circle.term !== share.circle.term)
+		throw new Error('The circle is for a different semester');
+	const updated = {
+		...room,
+		...(room.semester === undefined && semester !== undefined
+			? { semester }
+			: {}),
+		friends
+	};
 	return rooms.includes(room)
 		? rooms.map((item) => (item === room ? updated : item))
 		: [...rooms, updated];

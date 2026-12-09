@@ -88,11 +88,6 @@
 		>
 			<Nav target="catalog">{content.lang.header.catalog}</Nav>
 			<Nav target="plan">{content.lang.header.plan}</Nav>
-			{#if isStaging}
-				<Nav target="friends"
-					>{content.lang.lang === 'he' ? 'חברים' : 'Friends'}</Nav
-				>
-			{/if}
 			<Nav target="settings">
 				<span aria-hidden="true"><Settings /></span>
 				<span class="sr-only">{content.lang.landing.settings.header}</span>

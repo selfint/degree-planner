@@ -135,7 +135,6 @@ describe('shared action styling', () => {
 			'src/lib/components/PwaUpdateBanner.svelte': 2, // secondary + dismiss icon
 			'src/lib/components/SearchFilters.svelte': 1, // shared secondary
 			'src/lib/components/FooterVersion.svelte': 1, // intentionally text-only
-			'src/lib/components/FriendCircles.svelte': 1, // inline demo link
 			'src/routes/app/(withFullCourseData)/search/+page.svelte': 1, // card
 			'src/routes/app/(withCourseData)/plan/+page.svelte': 1, // wishlist card
 			'src/routes/app/(withCourseData)/semester/+page.svelte': 4 // course cards

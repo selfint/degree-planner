@@ -104,11 +104,10 @@ describe('local-only browser QA', () => {
 });
 
 describe('opt-in Vercel Git previews', () => {
-	it('allows Git builds only for main and the dedicated Friends preview', () => {
+	it('disables all branch patterns while keeping main explicitly enabled', () => {
 		expect(JSON.parse(read('vercel.json')).git.deploymentEnabled).toEqual({
 			'**': false,
-			main: true,
-			'preview/friend-circles': true
+			main: true
 		});
 	});
 });

@@ -113,7 +113,7 @@
 	const cloudPlanUnavailable = $derived(accountState !== 'ready');
 	let retryAccount = () => {};
 	const plannerRoute = $derived(
-		/^\/app\/(plan|settings|catalog|semester|preview|friends)(\/|$)/.test(
+		/^\/app\/(plan|settings|catalog|semester|preview)(\/|$)/.test(
 			consolePathname(page.url.pathname)
 		)
 	);

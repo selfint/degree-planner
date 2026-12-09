@@ -19,6 +19,7 @@
 	import CourseRow from '$lib/components/CourseRow.svelte';
 	import CourseElement from '$lib/components/CourseElement.svelte';
 	import AsyncButton from '$lib/components/AsyncButton.svelte';
+	import Button from '$lib/components/Button.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import googleLogo from '$lib/assets/google.svg';
 
@@ -71,8 +72,8 @@
 
 	let buttonNamespace = $state('');
 
-	const inviteHash = '#friend-invite-preview';
-	let inviteOpened = $state(false);
+	const friendsHash = '#settings-friends';
+	let inviteDialog = $state<HTMLDialogElement>();
 	let inviteQr = $state('');
 	let inviteQrError = $state(false);
 	let friendsSection: HTMLElement;
@@ -80,26 +81,27 @@
 
 	onMount(() => {
 		if (!isStaging) return;
-		const readInvite = async () => {
-			inviteOpened = location.hash === inviteHash;
-			if (!inviteOpened) return;
+		const scrollToFriends = async () => {
+			if (
+				location.hash !== friendsHash &&
+				location.hash !== '#friend-invite-preview'
+			)
+				return;
 			await tick();
-			friendsSection?.scrollIntoView({ block: 'start' });
+			friendsSection.scrollIntoView({ block: 'start' });
 		};
-		void readInvite();
-		window.addEventListener('hashchange', readInvite);
-		return () => window.removeEventListener('hashchange', readInvite);
+		void scrollToFriends();
+		window.addEventListener('hashchange', scrollToFriends);
+		return () => window.removeEventListener('hashchange', scrollToFriends);
 	});
 
-	async function toggleInviteQr() {
-		if (inviteQr) {
-			inviteQr = '';
-			return;
-		}
+	async function showInviteQr() {
+		inviteDialog!.showModal();
+		if (inviteQr) return;
 		inviteQrError = false;
 		try {
 			const { toDataURL } = await import('qrcode');
-			const invite = location.origin + resolve('/app/settings') + inviteHash;
+			const invite = location.origin + resolve('/app/settings') + friendsHash;
 			inviteQr = await toDataURL(invite, {
 				errorCorrectionLevel: 'H',
 				margin: 4,
@@ -216,45 +218,134 @@
 		<h2 class="section-title" id="settings-friends">
 			{content.lang.settings.friends}
 		</h2>
-		{#if isStaging && inviteOpened}
-			<p class="text-sm" role="status">{inviteStrings.arrival}</p>
-		{:else}
-			<p class="text-sm text-content-secondary">
-				{content.lang.settings.noFriends}
-			</p>
-		{/if}
+		<p class="text-sm text-content-secondary">
+			{content.lang.settings.noFriends}
+		</p>
 		{#if isStaging}
 			<div class="mt-2">
-				<AsyncButton variant="secondary" onclick={toggleInviteQr}>
-					{inviteQr ? inviteStrings.hide : inviteStrings.show}
-				</AsyncButton>
+				<Button
+					variant="secondary"
+					aria-haspopup="dialog"
+					onclick={(event) => {
+						event.currentTarget.focus();
+						void showInviteQr();
+					}}
+				>
+					{inviteStrings.show}
+				</Button>
 			</div>
-			{#if inviteQrError}
-				<p class="mt-2 text-sm" role="alert">{inviteStrings.error}</p>
-			{/if}
-			{#if inviteQr}
-				<figure class="mt-2 grid gap-1.5">
-					<div class="invite-qr">
-						<img
-							src={inviteQr}
-							alt={inviteStrings.alt}
-							width="248"
-							height="248"
-						/>
-						<span class="invite-qr-logo" aria-hidden="true">
-							<img src={planitLogo} alt="" width="30" height="30" />
-						</span>
-					</div>
-					<figcaption class="text-sm text-content-secondary">
-						{inviteStrings.instructions}
-					</figcaption>
-				</figure>
-			{/if}
 		{/if}
 	</section>
 </div>
 
+{#if isStaging}
+	<dialog
+		class="invite-dialog"
+		aria-labelledby="invite-dialog-title"
+		bind:this={inviteDialog}
+	>
+		<header class="invite-dialog-header">
+			<h2 id="invite-dialog-title">{inviteStrings.title}</h2>
+			<form method="dialog">
+				<button
+					type="submit"
+					class="invite-close"
+					aria-label={inviteStrings.close}
+				>
+					<svg
+						viewBox="0 0 24 24"
+						class="h-5 w-5"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="m6 6 12 12M18 6 6 18" />
+					</svg>
+				</button>
+			</form>
+		</header>
+		{#if inviteQrError}
+			<p class="text-sm" role="alert">{inviteStrings.error}</p>
+		{:else if inviteQr}
+			<figure class="invite-figure">
+				<div class="invite-qr">
+					<img
+						src={inviteQr}
+						alt={inviteStrings.alt}
+						width="248"
+						height="248"
+					/>
+					<span class="invite-qr-logo" aria-hidden="true">
+						<img src={planitLogo} alt="" width="30" height="30" />
+					</span>
+				</div>
+				<figcaption class="text-sm text-content-secondary">
+					{inviteStrings.instructions}
+				</figcaption>
+			</figure>
+		{:else}
+			<div
+				class="invite-loading"
+				role="status"
+				aria-label={content.lang.common.loading}
+			>
+				<span class="h-6 w-6" aria-hidden="true"><Spinner /></span>
+			</div>
+		{/if}
+	</dialog>
+{/if}
+
 <style>
+	.invite-dialog {
+		position: fixed;
+		inset: 0;
+		margin: auto;
+		inline-size: min(22rem, calc(100% - 2rem));
+		max-block-size: calc(100dvh - 2rem);
+		overflow: auto;
+		padding: 1.125rem;
+		border: 1px solid rgb(var(--color-content-secondary) / 0.2);
+		border-radius: 1.25rem;
+		background: rgb(var(--color-surface-raised));
+		color: rgb(var(--color-content-primary));
+		box-shadow: 0 18px 48px rgb(0 0 0 / 0.24);
+	}
+	.invite-dialog::backdrop {
+		background: rgb(0 0 0 / 0.48);
+	}
+	.invite-dialog-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-block-end: 0.75rem;
+	}
+	.invite-dialog-header h2 {
+		font-weight: 600;
+	}
+	.invite-close {
+		display: grid;
+		place-items: center;
+		inline-size: 2.75rem;
+		block-size: 2.75rem;
+		border-radius: 50%;
+	}
+	.invite-close:hover {
+		background: rgb(var(--color-content-secondary) / 0.1);
+	}
+	.invite-figure,
+	.invite-loading {
+		display: grid;
+		justify-items: center;
+		gap: 0.75rem;
+		text-align: center;
+	}
+	.invite-loading {
+		place-items: center;
+		min-block-size: 12rem;
+	}
 	.invite-qr {
 		position: relative;
 		inline-size: min(100%, 248px);

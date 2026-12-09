@@ -162,11 +162,10 @@ export const cms = {
 			noFriends: 'No friends yet',
 			inviteQr: {
 				show: 'Show invite QR',
-				hide: 'Hide invite QR',
-				alt: 'PlanIt friend invite preview QR code',
-				instructions:
-					'Scan with your camera. Preview only; it won’t send a request yet.',
-				arrival: 'Friend invite preview. Friend requests aren’t enabled yet.',
+				title: 'Friend QR code',
+				close: 'Close',
+				alt: 'PlanIt friend QR code',
+				instructions: 'Scan with your phone’s camera.',
 				error: 'Could not create the QR code. Try again.'
 			},
 			noPath: 'Degree has no paths'
@@ -401,11 +400,10 @@ export const cms = {
 			noFriends: 'אין חברים עדיין',
 			inviteQr: {
 				show: 'הצגת קוד הזמנה',
-				hide: 'הסתרת קוד הזמנה',
-				alt: 'קוד QR לתצוגה מקדימה של הזמנת חברים ל-PlanIt',
-				instructions: 'סרקו במצלמה. זו תצוגה מקדימה בלבד; לא תישלח בקשת חברות.',
-				arrival:
-					'תצוגה מקדימה של הזמנת חברים. עדיין אי אפשר לשלוח בקשות חברות.',
+				title: 'קוד QR לחברים',
+				close: 'סגירה',
+				alt: 'קוד QR לחברים ב-PlanIt',
+				instructions: 'סרקו עם מצלמת הטלפון.',
 				error: 'לא ניתן ליצור את הקוד. נסו שוב.'
 			},
 			noPath: 'אין מסלולים בתואר'

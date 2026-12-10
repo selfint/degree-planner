@@ -137,6 +137,7 @@ describe('shared action styling', () => {
 			'src/lib/components/FooterVersion.svelte': 1, // intentionally text-only
 			'src/routes/app/(withFullCourseData)/search/+page.svelte': 1, // card
 			'src/routes/app/(withCourseData)/plan/+page.svelte': 1, // wishlist card
+			'src/routes/app/(withCourseData)/settings/components/FriendsSection.svelte': 1, // native dialog close
 			'src/routes/app/(withCourseData)/semester/+page.svelte': 4 // course cards
 		};
 		const actual: Record<string, number> = {};

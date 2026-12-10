@@ -70,6 +70,7 @@ NativeVideo and FeatureVideo render through the real Pages/Landing stories. The 
 | src/routes/app/(withFullCourseData)/search/+page.svelte                      | Pages/Search                      | Results, NoResults, FilteredResults, EmptyCatalog, Loading, LoadFailed, ReadOnly                                                                                                                                                                                     |
 | src/routes/app/(withCourseData)/semester/+page.svelte                        | Pages/Semester                    | Default, Empty, Loading, FutureSemester, ExamSchedule                                                                                                                                                                                                                |
 | src/routes/app/(withCourseData)/settings/+page.svelte                        | Pages/Settings                    | Guest, SignedIn, ChooseDegree, EmptyPlan, CatalogLoading, ReadOnly, Exemptions, SignInFailed                                                                                                                                                                         |
+| src/routes/app/(withCourseData)/settings/components/FriendsSection.svelte    | Pages/Settings/Friends            | Guest, SignedIn, InviteQr                                                                                                                                                                                                                                            |
 | src/routes/app/(withCourseData)/preview/[year]/[faculty]/[path]/+page.svelte | Pages/Shared plan                 | Default, Empty, Loading, ReadOnly                                                                                                                                                                                                                                    |
 
 | src/routes/components/Tutorials.svelte | Components/Tutorials | Default |
@@ -88,7 +89,7 @@ NativeVideo and FeatureVideo render through the real Pages/Landing stories. The 
 - src/routes/[...legacy]/+page.svelte: Empty legacy redirect placeholder.
 - src/routes/en/+page.svelte: Language-setting redirect without visible UI; importing it would write actual browser preferences.
 
-Inventory: 64 source files, 57 covered, 7 nonvisual exclusions; 49 story groups, 216 stories.
+Inventory: 65 source files, 58 covered, 7 nonvisual exclusions; 51 story groups, 219 stories.
 
 ## Asserted student journey recordings
 

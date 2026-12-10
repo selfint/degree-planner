@@ -1,9 +1,83 @@
 rules_version = '2';
 
 service cloud.firestore {
-  match /databases/(default)/documents/users {
-    match /{userId} {
+  match /databases/(default)/documents {
+    match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function friendName() {
+      let name = request.auth.token.get('name', '');
+      return name is string && name.size() > 0 && name.size() <= 80 ? name : 'PlanIt';
+    }
+
+    function codePath(code) {
+      return /databases/(default)/documents/stagingFriendCodes/$(code);
+    }
+
+    function profilePath(uid) {
+      return /databases/(default)/documents/stagingFriendProfiles/$(uid);
+    }
+
+    function connectionPath(id) {
+      return /databases/(default)/documents/stagingFriendRequests/$(id);
+    }
+
+    function isCode(code) {
+      return code is string && code.matches('^[0-9A-HJKMNP-TV-Z]{10}$');
+    }
+
+    match /stagingFriendProfiles/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && isCode(request.resource.data.code)
+        && getAfter(codePath(request.resource.data.code)).data.uid == uid;
+    }
+
+    match /stagingFriendCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && isCode(code)
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.name == friendName()
+        && getAfter(profilePath(request.auth.uid)).data.code == code;
+    }
+
+    match /stagingFriendRequests/{id} {
+      function participant() {
+        return signedIn() && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+      }
+      function validRequest(data) {
+        return data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'code', 'status', 'sentAt'])
+          && data.from == request.auth.uid
+          && data.to is string
+          && data.to != data.from
+          && id == data.from + ':' + data.to
+          && isCode(data.code)
+          && get(codePath(data.code)).data.uid == data.to
+          && get(codePath(data.code)).data.name == data.toName
+          && data.fromName is string && data.fromName.size() > 0 && data.fromName.size() <= 80
+          && data.fromName == friendName()
+          && data.status == 'pending'
+          && data.sentAt == request.time
+          && !existsAfter(connectionPath(data.to + ':' + data.from));
+      }
+      allow get, list: if participant();
+      allow create: if signedIn() && validRequest(request.resource.data);
+      allow update: if participant() && request.auth.uid == resource.data.to
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
     }
   }
 }

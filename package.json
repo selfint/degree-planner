@@ -43,6 +43,7 @@
 		"@sveltejs/vite-plugin-svelte": "^6.2.4",
 		"@types/eslint": "^9.6.1",
 		"@types/jsdom": "^27.0.0",
+		"@types/qrcode": "1.5.6",
 		"@types/sortablejs": "^1.15.9",
 		"@typescript-eslint/eslint-plugin": "^8.53.0",
 		"@typescript-eslint/parser": "^8.53.0",
@@ -74,6 +75,7 @@
 		"firebase": "^12.8.0",
 		"pdfjs-dist": "^5.4.530",
 		"posthog-js": "1.446.3",
+		"qrcode": "1.5.4",
 		"sortablejs": "^1.15.6"
 	}
 }

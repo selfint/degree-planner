@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { trackFirstDegreeSelection } from '$lib/analytics';
 	import { resolve } from '$app/paths';
+	import { isStaging } from '$lib/deploymentEnvironment';
 	import { user, content, writeStorage, setUser } from '$lib/stores.svelte';
 
+	import FriendsSection from './components/FriendsSection.svelte';
 	import DegreeSection from './components/DegreeSection.svelte';
 	import SemesterSection from './components/SemesterSection.svelte';
 	import UploadSection from './components/UploadSection.svelte';
@@ -72,7 +74,7 @@
 <div class="settings-page">
 	<h1 class="sr-only">{content.lang.landing.settings.header}</h1>
 
-	<section class="account-section">
+	<section class="account-section" id="settings-account">
 		<div
 			class="account-identity"
 			class:guest-identity={currentUser?.displayName == null}
@@ -170,14 +172,20 @@
 		</section>
 	{/if}
 
-	<section aria-labelledby="settings-friends">
-		<h2 class="section-title" id="settings-friends">
-			{content.lang.settings.friends}
-		</h2>
-		<p class="text-sm text-content-secondary">
-			{content.lang.settings.noFriends}
-		</p>
-	</section>
+	{#if isStaging}
+		{#key currentUser?.uid}
+			<FriendsSection account={currentUser} firestore={firebase.firestore} />
+		{/key}
+	{:else}
+		<section aria-labelledby="settings-friends">
+			<h2 class="section-title" id="settings-friends">
+				{content.lang.settings.friends}
+			</h2>
+			<p class="text-sm text-content-secondary">
+				{content.lang.settings.noFriends}
+			</p>
+		</section>
+	{/if}
 </div>
 
 <style>

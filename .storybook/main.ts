@@ -13,7 +13,8 @@ const isolatedModules: Record<string, string> = {
 	planAccess: 'planAccess.ts',
 	requirements: 'requirements.ts',
 	transcriptParser: 'transcriptParser.ts',
-	'firebase.svelte': 'firebase.svelte.ts'
+	'firebase.svelte': 'firebase.svelte.ts',
+	friends: 'friends.ts'
 };
 const config: StorybookConfig = {
 	stories: ['../src/stories/**/*.stories.ts'],
@@ -48,7 +49,7 @@ const config: StorybookConfig = {
 						if (output.type !== 'chunk') continue;
 						for (const id of Object.keys(output.modules)) {
 							if (
-								/\/src\/lib\/(?:stores\.svelte|preferences\.svelte|theme|firebase\.svelte|publicData|publicDataStore|requirements|offlineData|transcriptParser)\.ts$/.test(
+								/\/src\/lib\/(?:stores\.svelte|preferences\.svelte|theme|firebase\.svelte|friends|publicData|publicDataStore|requirements|offlineData|transcriptParser)\.ts$/.test(
 									id
 								) ||
 								/\/src\/lib\/pwa\/status\.ts$/.test(id) ||

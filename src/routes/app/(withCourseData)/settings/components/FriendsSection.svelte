@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { onMount, tick } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
+	import { OWN_PLAN_DISPLAY_READY } from '$lib/ownSavedPlanView';
 	import type { User } from 'firebase/auth';
 	import type { Firestore } from 'firebase/firestore';
 	import {
@@ -74,32 +75,53 @@
 		);
 	});
 
+	const displayReady =
+		getContext<() => boolean>(OWN_PLAN_DISPLAY_READY) ?? (() => true);
+	let linkHash = $state('');
+	let handledHash = '';
 	onMount(() => {
-		const readLink = async () => {
-			const hash = location.hash;
-			const isPersonalInvite = hash.startsWith('#friend=');
-			if (
-				!isPersonalInvite &&
-				hash !== '#settings-friends' &&
-				hash !== '#friend-invite-preview'
-			)
-				return;
+		const readLink = () => {
+			linkHash = location.hash;
+		};
+		readLink();
+		window.addEventListener('hashchange', readLink);
+		return () => window.removeEventListener('hashchange', readLink);
+	});
+
+	$effect(() => {
+		const hash = linkHash;
+		const isPersonalInvite = hash.startsWith('#friend=');
+		if (
+			!isPersonalInvite &&
+			hash !== '#settings-friends' &&
+			hash !== '#friend-invite-preview'
+		) {
+			handledHash = hash;
+			return;
+		}
+		if (hash === handledHash || !displayReady()) return;
+		const isSignedIn = account !== null;
+		let current = true;
+		void (async () => {
 			if (isPersonalInvite) {
 				showAdd = true;
-				enteredCode = friendCodeFromHash(hash) ?? '';
-				if (account) void lookupInvite(enteredCode);
+				const code = friendCodeFromHash(hash) ?? '';
+				enteredCode = code;
+				if (isSignedIn) await lookupInvite(code);
 			}
+			// Settings is hidden during account loading. Scroll only when its destination can render.
 			await tick();
-			// Keep the invite in the URL so the signed-in Settings view can open it.
+			if (!current) return;
+			handledHash = hash;
 			const destination =
-				isPersonalInvite && !account
+				isPersonalInvite && !isSignedIn
 					? document.getElementById('settings-account')
 					: friendsSection;
 			destination?.scrollIntoView({ block: 'start' });
+		})();
+		return () => {
+			current = false;
 		};
-		void readLink();
-		window.addEventListener('hashchange', readLink);
-		return () => window.removeEventListener('hashchange', readLink);
 	});
 
 	async function showInviteQr() {

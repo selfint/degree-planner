@@ -176,6 +176,15 @@
 		{#key currentUser?.uid}
 			<FriendsSection account={currentUser} firestore={firebase.firestore} />
 		{/key}
+	{:else}
+		<section aria-labelledby="settings-friends">
+			<h2 class="section-title" id="settings-friends">
+				{content.lang.settings.friends}
+			</h2>
+			<p class="text-sm text-content-secondary">
+				{content.lang.settings.noFriends}
+			</p>
+		</section>
 	{/if}
 </div>
 

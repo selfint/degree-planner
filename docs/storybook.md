@@ -89,7 +89,7 @@ NativeVideo and FeatureVideo render through the real Pages/Landing stories. The 
 - src/routes/[...legacy]/+page.svelte: Empty legacy redirect placeholder.
 - src/routes/en/+page.svelte: Language-setting redirect without visible UI; importing it would write actual browser preferences.
 
-Inventory: 64 source files, 57 covered, 7 nonvisual exclusions; 49 story groups, 216 stories.
+Inventory: 65 source files, 58 covered, 7 nonvisual exclusions; 51 story groups, 219 stories.
 
 ## Asserted student journey recordings
 

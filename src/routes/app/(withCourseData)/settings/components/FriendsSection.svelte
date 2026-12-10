@@ -77,21 +77,25 @@
 	onMount(() => {
 		const readLink = async () => {
 			const hash = location.hash;
+			const isPersonalInvite = hash.startsWith('#friend=');
 			if (
-				!(
-					hash.startsWith('#friend=') ||
-					hash === '#settings-friends' ||
-					hash === '#friend-invite-preview'
-				)
+				!isPersonalInvite &&
+				hash !== '#settings-friends' &&
+				hash !== '#friend-invite-preview'
 			)
 				return;
-			if (hash.startsWith('#friend=')) {
+			if (isPersonalInvite) {
 				showAdd = true;
 				enteredCode = friendCodeFromHash(hash) ?? '';
 				if (account) void lookupInvite(enteredCode);
 			}
 			await tick();
-			friendsSection.scrollIntoView({ block: 'start' });
+			// Keep the invite in the URL so the signed-in Settings view can open it.
+			const destination =
+				isPersonalInvite && !account
+					? document.getElementById('settings-account')
+					: friendsSection;
+			destination?.scrollIntoView({ block: 'start' });
 		};
 		void readLink();
 		window.addEventListener('hashchange', readLink);

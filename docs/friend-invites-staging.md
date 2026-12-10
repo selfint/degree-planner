@@ -16,8 +16,10 @@ declines it in Friends. Accepting does not open or share any degree plan.
    owner-only policy for saved plans is unchanged. The only new rules cover
    the three staging-only friend collections. No index or data migration is
    needed. Keep the prior ruleset for rollback.
-3. Deploy this commit with PUBLIC_DEPLOYMENT_ENV=staging. Use two signed-in
-   accounts to test scan, explicit send, and acceptance. Do not enable the
+3. Deploy this commit with PUBLIC_DEPLOYMENT_ENV=staging. Use two accounts on
+   the stable staging hostname. Start the recipient in a signed-out mobile
+   browser: scan, verify the Account sign-in control is visible, sign in, verify
+   the original invite opens, then send explicitly and accept on the other phone. Do not enable the
    Friends UI in a production build.
 
 Run the regression test with the Firebase Auth and Firestore emulators:

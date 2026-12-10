@@ -74,7 +74,7 @@
 <div class="settings-page">
 	<h1 class="sr-only">{content.lang.landing.settings.header}</h1>
 
-	<section class="account-section">
+	<section class="account-section" id="settings-account">
 		<div
 			class="account-identity"
 			class:guest-identity={currentUser?.displayName == null}

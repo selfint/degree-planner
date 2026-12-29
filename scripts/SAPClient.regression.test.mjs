@@ -132,17 +132,44 @@ describe('SAP batch contract and retry budget (offline)', () => {
 			true
 		);
 		expect(error.message).toContain('45ms retry budget');
+		expect(error.message).toContain('phase=awaiting response headers');
+		expect(console.error).toHaveBeenCalledWith(
+			expect.stringContaining('elapsed=20ms; phase=awaiting response headers')
+		);
 	});
-	test('also aborts a stalled response body', async () => {
+	test('also aborts a stalled response body within the same deadline', async () => {
 		const response = {
 			ok: true,
 			headers: new Headers({ 'Content-Type': 'multipart/mixed; boundary=x' }),
 			text: () => new Promise(() => {})
 		};
-		fetchMock.mockResolvedValue(response);
-		await failure(
+		fetchMock.mockImplementation(
+			() => new Promise((resolve) => setTimeout(() => resolve(response), 7))
+		);
+		const start = Date.now();
+		const error = await failure(
 			requestBatch('ExampleSet', [query], 'en', { timeoutMs: 10, maxRetry: 0 })
 		);
+		expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+		expect(Date.now() - start).toBe(10);
+		expect(error.message).toContain(
+			'elapsed=10ms; phase=reading response body'
+		);
+	});
+	test('preserves timeout diagnostics when abort rejects fetch', async () => {
+		fetchMock.mockImplementation(
+			(_, { signal }) =>
+				new Promise((_, reject) => {
+					signal.addEventListener('abort', () => reject(new Error('aborted')));
+				})
+		);
+		const error = await failure(
+			requestBatch('ExampleSet', [query], 'en', { timeoutMs: 10, maxRetry: 0 })
+		);
+		expect(error.message).toContain(
+			'elapsed=10ms; phase=awaiting response headers'
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
 	});
 	test('empty input makes no network calls and invalid options fail early', async () => {

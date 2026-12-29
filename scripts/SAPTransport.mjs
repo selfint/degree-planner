@@ -122,12 +122,20 @@ async function requestSAP(
 	usage.requests += queries.length;
 	usage.sent += Buffer.byteLength(body);
 	const controller = new AbortController();
+	const startedAt = Date.now();
+	let phase = 'awaiting response headers';
 	let timer;
-	// Race as well as abort: timeout covers headers AND body, including stalled mocks/streams.
+	// Race as well as abort: the same timeout covers headers AND body.
 	const deadline = new Promise((_, reject) => {
 		timer = setTimeout(() => {
+			const elapsedMs = Date.now() - startedAt;
+			// Settle the deadline before aborting so the timeout retains its phase.
+			reject(
+				new Error(
+					`Request timed out after ${timeoutMs}ms (elapsed=${elapsedMs}ms; phase=${phase})`
+				)
+			);
 			controller.abort();
-			reject(new Error(`Request timed out after ${timeoutMs}ms`));
 		}, timeoutMs);
 	});
 	try {
@@ -150,6 +158,7 @@ async function requestSAP(
 				);
 				if (!boundaryMatch)
 					throw new Error('Missing multipart response boundary');
+				phase = 'reading response body';
 				const text = await response.text();
 				usage.received += Buffer.byteLength(text);
 				const responseBoundary = boundaryMatch[1] ?? boundaryMatch[2];
